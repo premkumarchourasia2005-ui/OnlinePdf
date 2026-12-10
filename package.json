@@ -1,0 +1,11 @@
+{
+  "dependencies": {
+    "docx": "^9.16.2",
+    "docx-preview": "^0.4.1",
+    "html2canvas-pro": "^2.6.6",
+    "jszip": "^3.10.2",
+    "lucide-react": "^1.89.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438"
+  }
+}
