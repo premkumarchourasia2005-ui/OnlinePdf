@@ -12,6 +12,8 @@
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "docx": "^9.16.2",
+    "docx-preview": "^0.4.1",
+    "html2canvas": "^1.4.1",
     "jszip": "^3.10.2",
     "lucide-react": "^1.89.0",
     "mammoth": "^1.13.1",
