@@ -1223,7 +1223,63 @@ const ToastContainer = ({ toasts, removeToast }) => (
 );
 
 const PreviewModal = ({ preview, onClose, onConfirmDownload }) => {
+  const [pdfPageCanvases, setPdfPageCanvases] = useState([]);
+  const [isRenderingPdf, setIsRenderingPdf] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function renderPdfPages() {
+      if (!preview || preview.kind !== 'pdf' || !preview.blob) {
+        setPdfPageCanvases([]);
+        return;
+      }
+
+      setIsRenderingPdf(true);
+      try {
+        const buffer = await preview.blob.arrayBuffer();
+        const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(buffer) });
+        const doc = await loadingTask.promise;
+        const rendered = [];
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        for (let pageNum = 1; pageNum <= doc.numPages; pageNum++) {
+          if (cancelled) return;
+          const page = await doc.getPage(pageNum);
+          const viewport = page.getViewport({ scale: 1.25 * dpr });
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(viewport.width);
+          canvas.height = Math.round(viewport.height);
+          canvas.style.width = '100%';
+          canvas.style.height = 'auto';
+
+          const ctx = canvas.getContext('2d');
+          await page.render({ canvasContext: ctx, viewport }).promise;
+          rendered.push({
+            pageNum,
+            dataUrl: canvas.toDataURL('image/jpeg', 0.92),
+          });
+        }
+
+        if (!cancelled) {
+          setPdfPageCanvases(rendered);
+        }
+      } catch (err) {
+        console.error('Mobile PDF preview render error:', err);
+        if (!cancelled) setPdfPageCanvases([]);
+      } finally {
+        if (!cancelled) setIsRenderingPdf(false);
+      }
+    }
+
+    renderPdfPages();
+    return () => {
+      cancelled = true;
+    };
+  }, [preview]);
+
   if (!preview) return null;
+
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
@@ -1242,13 +1298,28 @@ const PreviewModal = ({ preview, onClose, onConfirmDownload }) => {
           </button>
         </div>
 
-        <div className="flex-1 overflow-auto p-4 bg-slate-100 dark:bg-slate-950 flex items-center justify-center min-h-[320px]">
+        <div className="flex-1 overflow-auto p-4 bg-slate-100 dark:bg-slate-950 flex flex-col items-center gap-4 min-h-[320px]">
           {preview.kind === 'pdf' ? (
-            <iframe
-              src={preview.url}
-              title="PDF Preview"
-              className="w-full h-[60vh] rounded-xl border border-slate-300 dark:border-slate-800 bg-white"
-            />
+            isRenderingPdf ? (
+              <div className="my-auto text-xs font-bold text-slate-600 dark:text-slate-300">
+                Rendering PDF pages for preview...
+              </div>
+            ) : pdfPageCanvases.length > 0 ? (
+              pdfPageCanvases.map((pg) => (
+                <div key={pg.pageNum} className="w-full max-w-xl space-y-1">
+                  <div className="text-[11px] font-bold text-slate-500">Page {pg.pageNum}</div>
+                  <img
+                    src={pg.dataUrl}
+                    alt={`PDF Page ${pg.pageNum}`}
+                    className="w-full h-auto rounded-xl border border-slate-300 dark:border-slate-800 bg-white shadow-sm"
+                  />
+                </div>
+              ))
+            ) : (
+              <div className="my-auto text-xs font-semibold text-rose-600">
+                Could not render preview. Click Download Now to open the PDF directly.
+              </div>
+            )
           ) : (
             <img
               src={preview.url}
